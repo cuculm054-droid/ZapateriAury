@@ -1,1 +1,7 @@
-Hola
+<resources>
+<style name="Theme.Aury" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:statusBarColor">#000000</item>
+</style>
+</resources>
