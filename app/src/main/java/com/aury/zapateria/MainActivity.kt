@@ -649,6 +649,7 @@ fun AddDebtDialog(onClose: () -> Unit, onSave: (DebtItem) -> Unit) {
         confirmButton = { Button(enabled = client.isNotBlank() && (total.toDoubleOrNull() ?: 0.0) > 0, onClick = { onSave(DebtItem(clientName = client.trim(), phone = phone.trim(), detail = detail.trim(), total = total.toDoubleOrNull() ?: 0.0, paid = paid.toDoubleOrNull() ?: 0.0)) }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } })
 }
+} 
 
 
 
