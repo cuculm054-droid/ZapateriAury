@@ -340,7 +340,8 @@ fun QuickActionCard(title: String, subtitle: String, icon: androidx.compose.ui.g
             Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BrandDark)
             Text(subtitle, fontSize = 12.sp, color = Color.Gray)
         }
-    }@Composable
+    }
+    @Composable
 fun BalanceScreen(movements: List<Movement>, onNewSale: () -> Unit, onNewExpense: () -> Unit, onDeleteMovement: (Long) -> Unit) {
     var period by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
