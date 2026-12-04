@@ -1,4 +1,4 @@
-package com.aury.zapateria
+packag com.aury.zapateria
 
 import android.content.Context
 import android.content.Intent
