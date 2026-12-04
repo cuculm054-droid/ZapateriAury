@@ -342,6 +342,7 @@ fun QuickActionCard(title: String, subtitle: String, icon: androidx.compose.ui.g
             Text(subtitle, fontSize = 12.sp, color = Color.Gray)
         }
     }
+} 
     @Composable
 fun BalanceScreen(movements: List<Movement>, onNewSale: () -> Unit, onNewExpense: () -> Unit, onDeleteMovement: (Long) -> Unit) {
     var period by remember { mutableIntStateOf(0) }
@@ -649,7 +650,7 @@ fun AddDebtDialog(onClose: () -> Unit, onSave: (DebtItem) -> Unit) {
         confirmButton = { Button(enabled = client.isNotBlank() && (total.toDoubleOrNull() ?: 0.0) > 0, onClick = { onSave(DebtItem(clientName = client.trim(), phone = phone.trim(), detail = detail.trim(), total = total.toDoubleOrNull() ?: 0.0, paid = paid.toDoubleOrNull() ?: 0.0)) }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } })
 }
-} 
+
 
 
 
