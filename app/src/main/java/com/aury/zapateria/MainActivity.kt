@@ -340,10 +340,7 @@ fun QuickActionCard(title: String, subtitle: String, icon: androidx.compose.ui.g
             Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BrandDark)
             Text(subtitle, fontSize = 12.sp, color = Color.Gray)
         }
-    }
-}
-
-@Composable
+    }@Composable
 fun BalanceScreen(movements: List<Movement>, onNewSale: () -> Unit, onNewExpense: () -> Unit, onDeleteMovement: (Long) -> Unit) {
     var period by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
@@ -364,4 +361,292 @@ fun BalanceScreen(movements: List<Movement>, onNewSale: () -> Unit, onNewExpense
     val totalSales = filtered.filter { it.isIncome }.sumOf { it.amount }
     val totalExpenses = filtered.filter { !it.isIncome }.sumOf { it.amount }
     val utility = totalSales - totalExpenses
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().background(BrandYellow).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Diario", "Semanal", "Mensual", "Todo").forEachIndexed { idx, label ->
+                val selected = period == idx
+                Surface(modifier = Modifier.weight(1f).clickable { period = idx }, shape = RoundedCornerShape(8.dp), color = if (selected) BrandDark else Color.White.copy(alpha = 0.6f)) {
+                    Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else BrandDark)
+                    }
+                }
+            }
+        }
+        LazyColumn(Modifier.weight(1f).padding(horizontal = 14.dp), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(2.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Utilidad total", fontSize = 13.sp, color = Color.Gray)
+                            Text(formatQ(utility), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = if (utility >= 0) BrandDark else RedExpense)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Ventas totales", fontSize = 11.sp, color = Color.Gray)
+                            Text(formatQ(totalSales), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = GreenIncome)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Gastos totales", fontSize = 11.sp, color = Color.Gray)
+                            Text(formatQ(totalExpenses), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = RedExpense)
+                        }
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Buscar concepto...") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, singleLine = true, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
+            }
+            if (filtered.isEmpty()) {
+                item { Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) { Text("No hay movimientos en este período", color = Color.Gray) } }
+            } else {
+                items(filtered, key = { it.id }) { mov -> MovementRow(mov) { onDeleteMovement(mov.id) } }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onNewSale, modifier = Modifier.weight(1f).height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = GreenIncome), shape = RoundedCornerShape(10.dp)) { Text("NUEVA VENTA", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            Button(onClick = onNewExpense, modifier = Modifier.weight(1f).height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = RedExpense), shape = RoundedCornerShape(10.dp)) { Text("NUEVO GASTO", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+        }
+    }
+}
+
+@Composable
+fun MovementRow(mov: Movement, onDelete: () -> Unit) {
+    val fmt = remember { SimpleDateFormat("dd MMM • hh:mm a", Locale("es", "GT")) }
+    Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(mov.concept, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${fmt.format(Date(mov.timestamp))} • ${mov.method}", fontSize = 11.sp, color = Color.Gray)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text((if (mov.isIncome) "+ " else "- ") + formatQ(mov.amount), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (mov.isIncome) GreenIncome else RedExpense)
+                Text("Borrar", fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(top = 4.dp).clickable { onDelete() })
+            }
+        }
+    }
+}
+@Composable
+fun DebtsScreen(debts: List<DebtItem>, onAddDebt: () -> Unit, onPayDebt: (Long, Double) -> Unit, onDeleteDebt: (Long) -> Unit) {
+    var payDialogDebt by remember { mutableStateOf<DebtItem?>(null) }
+    Scaffold(containerColor = BgGray, floatingActionButton = {
+        ExtendedFloatingActionButton(onClick = onAddDebt, containerColor = BrandYellow, contentColor = BrandDark) {
+            Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Nuevo fiado", fontWeight = FontWeight.Bold)
+        }
+    }) { pad ->
+        Column(Modifier.padding(pad).padding(14.dp).fillMaxSize()) {
+            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column { Text("Total por cobrar", fontSize = 13.sp, color = Color.Gray); Text(formatQ(debts.sumOf { it.pending }), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = RedExpense) }
+                    Text("${debts.count { it.pending > 0 }} activos", fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 80.dp)) {
+                items(debts, key = { it.id }) { debt ->
+                    Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.padding(14.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(debt.clientName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(if (debt.pending <= 0.0) "PAGADO" else "Debe: ${formatQ(debt.pending)}", fontWeight = FontWeight.Bold, color = if (debt.pending <= 0.0) GreenIncome else RedExpense)
+                            }
+                            if (debt.detail.isNotBlank()) Text(debt.detail, fontSize = 13.sp)
+                            Text("Total: ${formatQ(debt.total)} • Abonado: ${formatQ(debt.paid)}", fontSize = 12.sp, color = Color.Gray)
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { onDeleteDebt(debt.id) }) { Text("Eliminar", color = Color.Gray) }
+                                if (debt.pending > 0) Button(onClick = { payDialogDebt = debt }, colors = ButtonDefaults.buttonColors(containerColor = GreenIncome)) { Text("Abonar") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    payDialogDebt?.let { debt ->
+        var amountStr by remember { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { payDialogDebt = null }, title = { Text("Abono de ${debt.clientName}") },
+            text = { OutlinedTextField(value = amountStr, onValueChange = { amountStr = it }, label = { Text("Monto a abonar (Q)") }, singleLine = true) },
+            confirmButton = { Button(onClick = { val a = amountStr.toDoubleOrNull() ?: 0.0; if (a > 0) onPayDebt(debt.id, a); payDialogDebt = null }) { Text("Guardar") } },
+            dismissButton = { TextButton(onClick = { payDialogDebt = null }) { Text("Cancelar") } })
+    }
+}
+
+@Composable
+fun InventoryScreen(products: List<Product>, onAddProduct: () -> Unit, onEditProduct: (Product) -> Unit, onDeleteProduct: (Product) -> Unit) {
+    var search by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Todos") }
+    val categories = remember(products) { listOf("Todos") + products.map { it.category }.filter { it.isNotBlank() }.distinct() }
+    val filtered = remember(products, search, selectedCategory) {
+        products.filter { p -> (selectedCategory == "Todos" || p.category.equals(selectedCategory, true)) && (search.isBlank() || p.name.contains(search, true) || p.size.contains(search, true) || p.color.contains(search, true)) }
+    }
+    Scaffold(containerColor = BgGray, floatingActionButton = {
+        ExtendedFloatingActionButton(onClick = onAddProduct, containerColor = BrandYellow, contentColor = BrandDark) {
+            Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Nuevo zapato", fontWeight = FontWeight.Bold)
+        }
+    }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            Column(Modifier.fillMaxWidth().background(Color.White).padding(12.dp)) {
+                OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Buscar modelo, talla o color...") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }, singleLine = true, shape = RoundedCornerShape(12.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.forEach { cat -> FilterChip(selected = selectedCategory == cat, onClick = { selectedCategory = cat }, label = { Text(cat) }) }
+                }
+            }
+            LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 84.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(filtered, key = { it.id }) { prod -> ProductGridCard(prod, { onEditProduct(prod) }, { onDeleteProduct(prod) }) }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProductGridCard(product: Product, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().clickable { onEdit() }, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(2.dp)) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(115.dp).background(Color(0xFFECEFF1)), contentAlignment = Alignment.Center) {
+                ShoeImage(product.photoUri, Modifier.fillMaxSize())
+                Surface(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp), shape = RoundedCornerShape(8.dp), color = if (product.stock > 0) BrandDark.copy(alpha = 0.85f) else RedExpense) {
+                    Text(if (product.stock > 0) "${product.stock} disp." else "Agotado", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+            }
+            Column(Modifier.padding(10.dp)) {
+                Text(formatQ(product.sellPrice), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = BrandDark)
+                Text(product.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Talla ${product.size} • ${product.color}", fontSize = 11.sp, color = Color.Gray, maxLines = 1)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Editar", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = GreenIncome, modifier = Modifier.clickable { onEdit() })
+                    Text("Borrar", fontSize = 11.sp, color = RedExpense, modifier = Modifier.clickable { onDelete() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ShoeImage(photoUri: String?, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var bitmap by remember(photoUri) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(photoUri) {
+        bitmap = if (!photoUri.isNullOrBlank()) withContext(Dispatchers.IO) {
+            try { context.contentResolver.openInputStream(Uri.parse(photoUri))?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 }) } } catch (_: Exception) { null }
+        } else null
+    }
+    if (bitmap != null) Image(bitmap = bitmap!!.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    else Text("Sin foto", fontSize = 11.sp, color = Color.Gray)
+}
+@Composable
+fun ProductFormDialog(initial: Product?, onClose: () -> Unit, onSave: (Product) -> Unit) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var category by remember { mutableStateOf(initial?.category ?: "Damas") }
+    var size by remember { mutableStateOf(initial?.size ?: "") }
+    var color by remember { mutableStateOf(initial?.color ?: "Negro") }
+    var buy by remember { mutableStateOf(initial?.buyPrice?.toString() ?: "") }
+    var sell by remember { mutableStateOf(initial?.sellPrice?.toString() ?: "") }
+    var stock by remember { mutableStateOf(initial?.stock?.toString() ?: "") }
+    var photoUri by remember { mutableStateOf(initial?.photoUri) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}; photoUri = uri.toString() }
+    }
+    AlertDialog(onDismissRequest = onClose, title = { Text(if (initial == null) "Nuevo zapato" else "Editar zapato", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFECEFF1)).clickable { picker.launch(arrayOf("image/*")) }, contentAlignment = Alignment.Center) {
+                    if (!photoUri.isNullOrBlank()) ShoeImage(photoUri, Modifier.fillMaxSize()) else Text("+ Toca para elegir foto", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Modelo / Nombre") }, singleLine = true)
+                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Categoría") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = size, onValueChange = { size = it }, label = { Text("Talla") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = color, onValueChange = { color = it }, label = { Text("Color") }, modifier = Modifier.weight(1f), singleLine = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = buy, onValueChange = { buy = it }, label = { Text("Costo Q") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = sell, onValueChange = { sell = it }, label = { Text("Venta Q") }, modifier = Modifier.weight(1f), singleLine = true)
+                }
+                OutlinedTextField(value = stock, onValueChange = { stock = it }, label = { Text("Existencia (pares)") }, singleLine = true)
+            }
+        },
+        confirmButton = { Button(enabled = name.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = GreenIncome), onClick = { onSave(Product(initial?.id ?: 0, name.trim(), category.trim().ifBlank { "General" }, size.trim(), color.trim(), buy.toDoubleOrNull() ?: 0.0, sell.toDoubleOrNull() ?: 0.0, stock.toIntOrNull() ?: 0, photoUri)) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } })
+}
+
+@Composable
+fun NewSaleDialog(products: List<Product>, onClose: () -> Unit, onSaveCart: (Map<Product, Int>, String) -> Unit, onSaveManual: (String, Double, String) -> Unit) {
+    var mode by remember { mutableIntStateOf(0) }
+    var cart by remember { mutableStateOf<Map<Product, Int>>(emptyMap()) }
+    var manualConcept by remember { mutableStateOf("") }
+    var manualAmount by remember { mutableStateOf("") }
+    var method by remember { mutableStateOf("Efectivo") }
+    AlertDialog(onDismissRequest = onClose, title = { Text("Nueva Venta", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("Del inventario") })
+                    FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("Monto libre") })
+                }
+                if (mode == 0) {
+                    Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        products.forEach { prod ->
+                            val qty = cart[prod] ?: 0
+                            Row(Modifier.fillMaxWidth().background(BgGray, RoundedCornerShape(8.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) { Text(prod.name, fontWeight = FontWeight.Bold, fontSize = 13.sp); Text("Talla ${prod.size} • ${formatQ(prod.sellPrice)} (${prod.stock})", fontSize = 11.sp) }
+                                TextButton(onClick = { if (qty > 1) cart = cart + (prod to qty - 1) else if (qty == 1) cart = cart - prod }) { Text("-") }
+                                Text("$qty", fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { if (qty < prod.stock) cart = cart + (prod to qty + 1) }) { Text("+") }
+                            }
+                        }
+                    }
+                    Text("Total: ${formatQ(cart.entries.sumOf { (p, q) -> p.sellPrice * q })}", fontWeight = FontWeight.Bold, color = GreenIncome)
+                } else {
+                    OutlinedTextField(value = manualConcept, onValueChange = { manualConcept = it }, label = { Text("Descripción") }, singleLine = true)
+                    OutlinedTextField(value = manualAmount, onValueChange = { manualAmount = it }, label = { Text("Total venta (Q)") }, singleLine = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Efectivo", "Transferencia", "Tarjeta").forEach { m -> FilterChip(selected = method == m, onClick = { method = m }, label = { Text(m, fontSize = 11.sp) }) }
+                }
+            }
+        },
+        confirmButton = { Button(colors = ButtonDefaults.buttonColors(containerColor = GreenIncome), enabled = if (mode == 0) cart.isNotEmpty() else (manualAmount.toDoubleOrNull() ?: 0.0) > 0, onClick = { if (mode == 0) onSaveCart(cart, method) else onSaveManual(manualConcept.ifBlank { "Venta calzado" }, manualAmount.toDoubleOrNull() ?: 0.0, method) }) { Text("Cobrar") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } })
+}
+
+@Composable
+fun NewExpenseDialog(onClose: () -> Unit, onSave: (String, Double, String) -> Unit) {
+    var concept by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var method by remember { mutableStateOf("Efectivo") }
+    AlertDialog(onDismissRequest = onClose, title = { Text("Nuevo Gasto", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = concept, onValueChange = { concept = it }, label = { Text("Concepto del gasto") }, singleLine = true)
+                OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Monto (Q)") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Efectivo", "Transferencia").forEach { m -> FilterChip(selected = method == m, onClick = { method = m }, label = { Text(m) }) }
+                }
+            }
+        },
+        confirmButton = { Button(colors = ButtonDefaults.buttonColors(containerColor = RedExpense), enabled = (amount.toDoubleOrNull() ?: 0.0) > 0, onClick = { onSave(concept.ifBlank { "Gasto" }, amount.toDoubleOrNull() ?: 0.0, method) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } })
+}
+
+@Composable
+fun AddDebtDialog(onClose: () -> Unit, onSave: (DebtItem) -> Unit) {
+    var client by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var detail by remember { mutableStateOf("") }
+    var total by remember { mutableStateOf("") }
+    var paid by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onClose, title = { Text("Nuevo Fiado", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = client, onValueChange = { client = it }, label = { Text("Cliente") }, singleLine = true)
+                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Teléfono") }, singleLine = true)
+                OutlinedTextField(value = detail, onValueChange = { detail = it }, label = { Text("Zapatos llevados") }, singleLine = true)
+                OutlinedTextField(value = total, onValueChange = { total = it }, label = { Text("Total deuda (Q)") }, singleLine = true)
+                OutlinedTextField(value = paid, onValueChange = { paid = it }, label = { Text("Abono inicial (Q)") }, singleLine = true)
+            }
+        },
+        confirmButton = { Button(enabled = client.isNotBlank() && (total.toDoubleOrNull() ?: 0.0) > 0, onClick = { onSave(DebtItem(clientName = client.trim(), phone = phone.trim(), detail = detail.trim(), total = total.toDoubleOrNull() ?: 0.0, paid = paid.toDoubleOrNull() ?: 0.0)) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } })
+}
+
+
 
